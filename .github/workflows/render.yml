@@ -26,6 +26,12 @@ jobs:
         run: unzip -oq paket.zip -d p
       - name: Pasang three.js
         run: cd p/web && npm ci
+      - name: Pasang browser
+        run: |
+          npx -y playwright@1.63.0 install --with-deps chromium-headless-shell
+          BIN=$(find $HOME/.cache/ms-playwright -type f -name chrome-headless-shell | head -1)
+          "$BIN" --version
+          echo "CHROME=$BIN" >> $GITHUB_ENV
       - name: Render bagian
         run: |
           A=$(( ${{ matrix.shard }} * 93 ))
