@@ -22,6 +22,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Pasang ffmpeg
+        run: |
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          ffmpeg -version | head -1
       - name: Buka paket
         run: unzip -oq paket.zip -d p
       - name: Pasang three.js
@@ -54,6 +58,10 @@ jobs:
           pattern: part-*
           merge-multiple: true
           path: parts
+      - name: Pasang ffmpeg
+        run: |
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          ffmpeg -version | head -1
       - name: Gabung video dan suara
         run: |
           unzip -oq paket.zip -d p
