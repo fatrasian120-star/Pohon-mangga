@@ -1,0 +1,60 @@
+name: Render Video
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "uji = tes singkat, penuh = video lengkap"
+        type: choice
+        options: [uji, penuh]
+        default: uji
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    env:
+      WIDTH: "1080"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Buka paket
+        run: unzip -oq paket.zip -d p
+      - name: Pasang three.js
+        run: cd p/web && npm ci
+      - name: Render bagian
+        run: |
+          A=$(( ${{ matrix.shard }} * 93 ))
+          B=$(( A + 93 ))
+          if [ "${{ inputs.mode }}" = "uji" ]; then B=$(( A + 3 )); fi
+          node p/cartoon/make.mjs p/scene/scene.js frames --range $A,$B
+          ffmpeg -y -loglevel error -framerate 24 -start_number $A -i frames/%04d.png \
+            -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p part-$(printf %02d ${{ matrix.shard }}).mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.shard }}
+          path: part-*.mp4
+  gabung:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: parts
+      - name: Gabung video dan suara
+        run: |
+          unzip -oq paket.zip -d p
+          for f in $(ls parts/part-*.mp4 | sort); do echo "file '$PWD/$f'" >> list.txt; done
+          ffmpeg -y -loglevel error -f concat -safe 0 -i list.txt -i p/audio/voice.wav \
+            -map 0:v -map 1:a -c:v copy -af loudnorm=I=-14:TP=-1 -ar 48000 -c:a aac -b:a 192k -shortest -movflags +faststart final.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-final
+          path: final.mp4
