@@ -17,6 +17,7 @@ jobs:
         shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
     env:
       WIDTH: "1080"
+      MB: "3"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,8 +39,8 @@ jobs:
           echo "CHROME=$BIN" >> $GITHUB_ENV
       - name: Render bagian
         run: |
-          A=$(( ${{ matrix.shard }} * 93 ))
-          B=$(( A + 93 ))
+          A=$(( ${{ matrix.shard }} * 76 ))
+          B=$(( A + 76 ))
           if [ "${{ inputs.mode }}" = "uji" ]; then B=$(( A + 3 )); fi
           node p/cartoon/make.mjs p/scene/scene.js frames --range $A,$B
           ffmpeg -y -loglevel error -framerate 24 -start_number $A -i frames/%04d.png \
