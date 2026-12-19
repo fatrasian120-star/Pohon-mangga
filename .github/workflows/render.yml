@@ -10,7 +10,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -18,15 +18,16 @@ jobs:
     env:
       WIDTH: "1080"
       MB: "3"
+      CI: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Pasang ffmpeg
+      - name: Pasang ffmpeg dan Python
         run: |
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          ffmpeg -version | head -1
+          pip install --quiet pillow numpy
       - name: Buka paket
         run: unzip -oq paket.zip -d p
       - name: Pasang three.js
@@ -39,10 +40,15 @@ jobs:
           echo "CHROME=$BIN" >> $GITHUB_ENV
       - name: Render bagian
         run: |
-          A=$(( ${{ matrix.shard }} * 76 ))
-          B=$(( A + 76 ))
+          PER=125
+          A=$(( ${{ matrix.shard }} * PER ))
+          B=$(( A + PER ))
           if [ "${{ inputs.mode }}" = "uji" ]; then B=$(( A + 3 )); fi
           node p/cartoon/make.mjs p/scene/scene.js frames --range $A,$B
+          # cek visual otomatis: frame kosong/basi dihapus lalu dirender ulang satu kali
+          python3 p/tools/check_frames.py frames --fix || true
+          node p/cartoon/make.mjs p/scene/scene.js frames --range $A,$B
+          python3 p/tools/check_frames.py frames
           ffmpeg -y -loglevel error -framerate 24 -start_number $A -i frames/%04d.png \
             -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p part-$(printf %02d ${{ matrix.shard }}).mp4
       - uses: actions/upload-artifact@v4
@@ -60,14 +66,12 @@ jobs:
           merge-multiple: true
           path: parts
       - name: Pasang ffmpeg
-        run: |
-          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          ffmpeg -version | head -1
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Gabung video dan suara
         run: |
           unzip -oq paket.zip -d p
           for f in $(ls parts/part-*.mp4 | sort); do echo "file '$PWD/$f'" >> list.txt; done
-          ffmpeg -y -loglevel error -f concat -safe 0 -i list.txt -i p/audio/voice.wav \
+          ffmpeg -y -loglevel error -f concat -safe 0 -i list.txt -i p/audio/voice.flac \
             -map 0:v -map 1:a -c:v copy -af loudnorm=I=-14:TP=-1 -ar 48000 -c:a aac -b:a 192k -shortest -movflags +faststart final.mp4
       - uses: actions/upload-artifact@v4
         with:
